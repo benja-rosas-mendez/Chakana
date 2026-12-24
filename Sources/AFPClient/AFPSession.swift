@@ -303,28 +303,47 @@ public final class AFPSession {
     }
 
     /// Reads `size` bytes in order, keeping `window` requests in flight.
+    /// A server may return fewer bytes than asked for (the Time Capsule stops at 256 KB),
+    /// so requests stay within its quantum and any missing tail is asked for again.
     func read(fork: UInt16, size: UInt64, window: Int, blockSize: Int,
               _ consume: ([UInt8]) throws -> Void) throws {
-        let block = UInt64(max(4096, blockSize))
-        var pending: [(id: UInt16, count: UInt64)] = []
+        let block = UInt64(max(4096, min(blockSize, dsi.serverQuantum)))
+        var pending: [(id: UInt16, offset: UInt64, count: UInt64)] = []
         var asked: UInt64 = 0, received: UInt64 = 0
+
+        func request(_ offset: UInt64, _ count: UInt64) throws -> UInt16 {
+            var message: [UInt8] = [0x3C, 0]
+            message.appendBE(fork)
+            message.appendBE(offset)
+            message.appendBE(count)
+            return try dsi.send(.command, message)
+        }
+        func answer(_ id: UInt16) throws -> DSIConnection.Reply {
+            let reply = try dsi.receive(id)
+            guard reply.code == 0 || reply.code == AFPError.eof else { throw AFPError.server(code: reply.code) }
+            return reply
+        }
+
         while received < size {
             while pending.count < max(1, window), asked < size {
                 let count = min(block, size - asked)
-                var message: [UInt8] = [0x3C, 0]
-                message.appendBE(fork)
-                message.appendBE(asked)
-                message.appendBE(count)
-                pending.append((try dsi.send(.command, message), count))
+                pending.append((try request(asked, count), asked, count))
                 asked += count
             }
             let next = pending.removeFirst()
-            let reply = try dsi.receive(next.id)
-            guard reply.code == 0 || reply.code == AFPError.eof else { throw AFPError.server(code: reply.code) }
-            guard UInt64(reply.payload.count) == next.count else {
-                throw AFPError.shortTransfer(expected: size, actual: received + UInt64(reply.payload.count))
+            var data = try answer(next.id).payload
+            while UInt64(data.count) < next.count {
+                let missing = next.count - UInt64(data.count)
+                let more = try answer(request(next.offset + UInt64(data.count), missing)).payload
+                guard !more.isEmpty else {
+                    throw AFPError.shortTransfer(expected: size, actual: received + UInt64(data.count))
+                }
+                data += more.prefix(Int(missing))
             }
-            try consume(reply.payload)
+            guard UInt64(data.count) == next.count else {
+                throw AFPError.malformedReply("read returned more data than requested")
+            }
+            try consume(data)
             received += next.count
         }
     }

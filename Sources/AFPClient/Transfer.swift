@@ -90,7 +90,8 @@ extension AFPSession {
         }
     }
 
-    private func withFork<T>(_ volume: Volume, _ directory: UInt32, _ name: String, writing: Bool,
+    /// Always closes the fork, so a failed copy can still delete its temporary file.
+    func withFork<T>(_ volume: Volume, _ directory: UInt32, _ name: String, writing: Bool,
                              _ body: (UInt16) throws -> T) throws -> T {
         let fork = try openFork(volume, directory: directory, name: name, writing: writing)
         let result: T
@@ -102,5 +103,19 @@ extension AFPSession {
         return result
     }
 
-    private static func temporaryName() -> String { ".chakana-\(UUID().uuidString).partial" }
+    static let temporaryPrefix = ".chakana-"
+    static let temporarySuffix = ".partial"
+
+    private static func temporaryName() -> String { "\(temporaryPrefix)\(UUID().uuidString)\(temporarySuffix)" }
+
+    /// Deletes files that an interrupted Chakana copy or test left behind in one folder.
+    /// Only files with Chakana's own temporary names are touched. Returns their names.
+    public func removeLeftovers(_ volume: Volume, directory: UInt32) throws -> [String] {
+        let leftovers = try list(volume, directory: directory).filter {
+            !$0.isDirectory && ($0.name.hasPrefix(Self.temporaryPrefix + "test-")
+                || ($0.name.hasPrefix(Self.temporaryPrefix) && $0.name.hasSuffix(Self.temporarySuffix)))
+        }
+        for file in leftovers { try delete(volume, directory: directory, name: file.name) }
+        return leftovers.map(\.name)
+    }
 }

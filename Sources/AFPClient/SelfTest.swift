@@ -10,7 +10,7 @@ extension AFPSession {
     /// Touches only the file it creates, which it deletes at the end.
     public func selfTest(_ volume: Volume, directory: UInt32, bytes: UInt64,
                          options: TransferOptions = .init()) throws -> SelfTestResult {
-        let name = ".chakana-test-\(UUID().uuidString)"
+        let name = "\(Self.temporaryPrefix)test-\(UUID().uuidString)"
         var random = SystemRandomNumberGenerator()
         // An odd-sized pattern, so a block written at the wrong offset is noticed.
         var pattern: [UInt8] = []
@@ -33,30 +33,29 @@ extension AFPSession {
         defer { if !deleted { try? delete(volume, directory: directory, name: name) } }
 
         let start = DispatchTime.now().uptimeNanoseconds
-        var fork = try openFork(volume, directory: directory, name: name, writing: true)
-        var produced: UInt64 = 0
-        let written = try write(fork: fork, window: options.window, blockSize: options.blockSize) { count in
-            let block = expected(produced, Int(min(UInt64(count), bytes - produced)))
-            produced += UInt64(block.count)
-            return block
+        let written = try withFork(volume, directory, name, writing: true) { fork in
+            var produced: UInt64 = 0
+            let total = try write(fork: fork, window: options.window, blockSize: options.blockSize) { count in
+                let block = expected(produced, Int(min(UInt64(count), bytes - produced)))
+                produced += UInt64(block.count)
+                return block
+            }
+            try flushFork(fork)
+            return total
         }
-        try flushFork(fork)
-        try closeFork(fork)
         let middle = DispatchTime.now().uptimeNanoseconds
 
         let stored = try entry(volume, directory: directory, name: name)
         guard written == bytes, stored.size == bytes else {
             throw AFPError.shortTransfer(expected: bytes, actual: stored.size)
         }
-        fork = try openFork(volume, directory: directory, name: name, writing: false)
-        var offset: UInt64 = 0
-        try read(fork: fork, size: bytes, window: options.window, blockSize: options.blockSize) { block in
-            guard block == expected(offset, block.count) else {
-                throw AFPError.verificationFailed
+        try withFork(volume, directory, name, writing: false) { fork in
+            var offset: UInt64 = 0
+            try read(fork: fork, size: bytes, window: options.window, blockSize: options.blockSize) { block in
+                guard block == expected(offset, block.count) else { throw AFPError.verificationFailed }
+                offset += UInt64(block.count)
             }
-            offset += UInt64(block.count)
         }
-        try closeFork(fork)
         let end = DispatchTime.now().uptimeNanoseconds
 
         try delete(volume, directory: directory, name: name)

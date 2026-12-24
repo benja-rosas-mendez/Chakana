@@ -10,6 +10,7 @@ let usage = localized("""
       get     <ip> <volume> <path> <destination> Copy a file to this Mac
       put     <ip> <volume> <file> <folder>      Copy a file to the server
       test    <ip> <volume> [folder]             Upload a test file, download it, compare it, delete it
+      cleanup <ip> <volume> [folder]             Delete files left by an interrupted Chakana copy or test
 
     Options:
       --user <name>      Default: admin
@@ -30,6 +31,7 @@ let usage = localized("""
       get     <ip> <volumen> <ruta> <destino>    Copia un archivo a esta Mac
       put     <ip> <volumen> <archivo> <carpeta> Copia un archivo al servidor
       test    <ip> <volumen> [carpeta]           Sube un archivo de prueba, lo baja, lo compara y lo borra
+      cleanup <ip> <volumen> [carpeta]           Borra archivos que dejó una copia o prueba de Chakana interrumpida
 
     Opciones:
       --user <nombre>    Por defecto: admin
@@ -99,7 +101,7 @@ func run() throws {
     let expected: ClosedRange<Int>
     switch command {
     case "info", "volumes": expected = 0...0
-    case "ls", "test": expected = 1...2
+    case "ls", "test", "cleanup": expected = 1...2
     case "get", "put": expected = 3...3
     default: throw UsageError()
     }
@@ -168,6 +170,12 @@ func run() throws {
             try session.upload(source, to: volume, directory: folder(rest[2]),
                                name: source.lastPathComponent, options: options)
         }
+
+    case "cleanup":
+        let removed = try session.removeLeftovers(volume, directory: folder(rest.count > 1 ? rest[1] : ""))
+        for name in removed { print(localized("Deleted: \(name)", es: "Borrado: \(name)")) }
+        print(removed.isEmpty ? localized("Nothing to clean up.", es: "No había nada que limpiar.")
+                              : localized("\(removed.count) leftover files deleted.", es: "Se borraron \(removed.count) archivos sobrantes."))
 
     default: // test
         let bytes = UInt64(testMB) * 1_000_000
