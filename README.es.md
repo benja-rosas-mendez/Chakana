@@ -26,9 +26,13 @@ swift build -c release
 .build/release/chakana volumes 192.168.1.10
 .build/release/chakana ls 192.168.1.10 Data
 .build/release/chakana test 192.168.1.10 Data
+.build/release/chakana cleanup 192.168.1.10 Data   # borra lo que dejó una copia o prueba interrumpida
 ```
 
 Requiere las Command Line Tools de Xcode (`xcode-select --install`).
+
+`scripts/integration-test.sh` prueba Chakana contra un servidor Netatalk local en Docker, directo
+y a través de un proxy que entrega las lecturas en trozos de 256 KB, como un Time Capsule real.
 
 ## Idiomas
 
