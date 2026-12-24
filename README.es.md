@@ -35,6 +35,10 @@ Requiere las Command Line Tools de Xcode (`xcode-select --install`).
 Inglés estadounidense por defecto, y español cuando es tu idioma preferido
 (o con `CHAKANA_LANG=es`).
 
+## Licencia
+
+Chakana es software libre bajo la [Licencia Apache 2.0](LICENSE).
+
 ## Créditos
 
 El inicio de sesión SRP sigue la [especificación publicada por Netatalk](https://netatalk.io/spec/SRP_UAM).
