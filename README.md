@@ -24,10 +24,10 @@ Step 1 of the plan: a command-line tool to test the connection.
 
 ```
 swift build -c release
-.build/release/chakana info 192.168.1.10
-.build/release/chakana volumes 192.168.1.10
-.build/release/chakana ls 192.168.1.10 Data
-.build/release/chakana test 192.168.1.10 Data
+.build/release/chakana info 192.0.2.10
+.build/release/chakana volumes 192.0.2.10
+.build/release/chakana ls 192.0.2.10 Data
+.build/release/chakana test 192.0.2.10 Data
 ```
 
 Requires the Xcode Command Line Tools (`xcode-select --install`).
@@ -36,6 +36,11 @@ Requires the Xcode Command Line Tools (`xcode-select --install`).
 
 American English by default, and Spanish when it is your preferred language
 (or with `CHAKANA_LANG=es`).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), including the privacy rules: never publish
+real addresses, device names or other personal details.
 
 ## License
 
