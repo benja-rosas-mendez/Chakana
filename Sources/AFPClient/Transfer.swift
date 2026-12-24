@@ -84,7 +84,7 @@ extension AFPSession {
         try withFork(volume, directory, stored.name, writing: false) { fork in
             try read(fork: fork, size: stored.size, window: options.window, blockSize: options.blockSize) { block in
                 guard [UInt8](try input.read(upToCount: block.count) ?? Data()) == block else {
-                    throw AFPError.malformedReply("la verificación encontró datos distintos")
+                    throw AFPError.verificationFailed
                 }
             }
         }
@@ -102,5 +102,5 @@ extension AFPSession {
         return result
     }
 
-    private static func temporaryName() -> String { ".chakana-\(UUID().uuidString).parcial" }
+    private static func temporaryName() -> String { ".chakana-\(UUID().uuidString).partial" }
 }

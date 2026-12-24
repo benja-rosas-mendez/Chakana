@@ -60,10 +60,10 @@ public final class AFPSession {
         let info = try Self.serverInfo(host: host, port: port)
         // SRP only: never fall back to a method that would weaken the login.
         guard info.loginMethods.contains("SRP") else {
-            throw AFPError.unsupportedServer("no ofrece el inicio de sesión SRP (\(info.loginMethods.joined(separator: ", ")))")
+            throw AFPError.srpUnavailable(offered: info.loginMethods)
         }
         guard let version = ["AFP3.4", "AFP3.3", "AFP3.2", "AFP3.1"].first(where: info.afpVersions.contains) else {
-            throw AFPError.unsupportedServer("versiones AFP \(info.afpVersions.joined(separator: ", "))")
+            throw AFPError.unsupportedVersion(info.afpVersions)
         }
         dsi = try DSIConnection(host: host, port: port, timeout: timeout)
         try dsi.openSession()
@@ -96,7 +96,7 @@ public final class AFPSession {
         let salt = try r.lengthPrefixed()
         let B = try r.lengthPrefixed()
         guard group == 2, N == SRPClient.prime, g == SRPClient.generator else {
-            throw AFPError.unsupportedServer("grupo SRP desconocido")
+            throw AFPError.unknownSRPGroup
         }
         let srp = try SRPClient(username: username, password: password, salt: salt, serverKey: B)
 

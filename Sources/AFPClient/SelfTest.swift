@@ -10,7 +10,7 @@ extension AFPSession {
     /// Touches only the file it creates, which it deletes at the end.
     public func selfTest(_ volume: Volume, directory: UInt32, bytes: UInt64,
                          options: TransferOptions = .init()) throws -> SelfTestResult {
-        let name = ".chakana-prueba-\(UUID().uuidString)"
+        let name = ".chakana-test-\(UUID().uuidString)"
         var random = SystemRandomNumberGenerator()
         // An odd-sized pattern, so a block written at the wrong offset is noticed.
         var pattern: [UInt8] = []
@@ -52,7 +52,7 @@ extension AFPSession {
         var offset: UInt64 = 0
         try read(fork: fork, size: bytes, window: options.window, blockSize: options.blockSize) { block in
             guard block == expected(offset, block.count) else {
-                throw AFPError.malformedReply("los datos bajados no coinciden")
+                throw AFPError.verificationFailed
             }
             offset += UInt64(block.count)
         }

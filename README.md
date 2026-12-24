@@ -1,33 +1,42 @@
 # Chakana
 
-Gestor de archivos de dos paneles para macOS, pensado para el AirPort Time Capsule
-en las versiones de macOS que ya no traen AFP (macOS 27 en adelante).
+*[Leer en español](README.es.md)*
 
-Chakana trae su propio cliente AFP. No instala nada en el Time Capsule.
+A two-pane file manager for macOS, built for the AirPort Time Capsule on macOS versions
+that no longer include AFP (macOS 27 and later).
 
-## Seguridad
+Chakana has its own AFP client. It installs nothing on the Time Capsule.
 
-- Inicio de sesión **SRP**: la contraseña nunca viaja por la red, y el Time Capsule
-  tiene que demostrar que también la conoce. Si el servidor no ofrece SRP, Chakana no entra.
-- El contenido de los archivos viaja **sin cifrar** (AFP no cifra los datos).
-  Úsalo solo en tu red local.
-- **Nunca sobrescribe ni borra tus archivos.** Las copias van primero a un nombre
-  temporal y solo toman su nombre final cuando están completas (y verificadas, al subir).
+The name comes from the *chakana*, the Andean cross; *chaka* means "bridge" in Quechua.
 
-## Estado
+## Security
 
-Paso 1 del plan: herramienta de línea de órdenes para probar la conexión.
+- **SRP sign-in**: your password never crosses the network, and the Time Capsule must
+  prove that it knows it too. If the server does not offer SRP, Chakana will not connect.
+- File contents travel **unencrypted** (AFP does not encrypt data).
+  Use it on your local network only.
+- **Chakana never overwrites or deletes your files.** Copies go to a temporary name first
+  and only take their final name once complete (and verified, for uploads).
+
+## Status
+
+Step 1 of the plan: a command-line tool to test the connection.
 
 ```
 swift build -c release
 .build/release/chakana info 192.168.1.10
-.build/release/chakana vols 192.168.1.10
+.build/release/chakana volumes 192.168.1.10
 .build/release/chakana ls 192.168.1.10 Data
-.build/release/chakana probar 192.168.1.10 Data
+.build/release/chakana test 192.168.1.10 Data
 ```
 
-Requiere las Command Line Tools de Xcode (`xcode-select --install`).
+Requires the Xcode Command Line Tools (`xcode-select --install`).
 
-## Créditos
+## Languages
 
-El inicio de sesión SRP sigue la [especificación publicada por Netatalk](https://netatalk.io/spec/SRP_UAM).
+American English by default, and Spanish when it is your preferred language
+(or with `CHAKANA_LANG=es`).
+
+## Credits
+
+SRP sign-in follows the [specification published by Netatalk](https://netatalk.io/spec/SRP_UAM).

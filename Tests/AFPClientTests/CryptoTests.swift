@@ -40,3 +40,11 @@ final class CryptoTests: XCTestCase {
         XCTAssertThrowsError(try AFPSession.parseServerInfo([0, 200, 0, 200, 0, 200, 0, 0, 0, 0, 1, 65]))
     }
 }
+
+final class LocalizationTests: XCTestCase {
+    func testErrorsHaveText() {
+        let errors: [AFPError] = [.timeout, .wrongCredentials, .verificationFailed, .server(code: -5008),
+                                  .server(code: -1), .srpUnavailable(offered: ["DHX2"])]
+        for error in errors { XCTAssertFalse(error.errorDescription?.isEmpty ?? true) }
+    }
+}
