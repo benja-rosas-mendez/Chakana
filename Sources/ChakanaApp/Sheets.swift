@@ -1,7 +1,7 @@
 import AFPClient
 import SwiftUI
 
-// Sheet state lives in small ObservableObjects instead of @State: in the macOS 27 SDK, @State
+// Sheet state lives in small ObservableObjects instead of State wrapper: in the macOS 27 SDK, State wrapper
 // is a macro whose plugin ships only with Xcode, so it does not build with the Command Line Tools.
 
 @MainActor
