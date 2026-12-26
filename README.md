@@ -15,7 +15,9 @@ The name comes from the *chakana*, the Andean cross; *chaka* means "bridge" in Q
   prove that it knows it too. If the server does not offer SRP, Chakana will not connect.
 - File contents travel **unencrypted** (AFP does not encrypt data).
   Use it on your local network only.
-- **Chakana never overwrites or deletes your files.** Copies go to a temporary name first
+- **Chakana never overwrites your files, and deletes only what you choose.** Deleting always
+  asks first: on this Mac items go to the Trash, on the Time Capsule (which has no Trash) the
+  dialog warns that it is permanent, and Return never confirms it. Copies go to a temporary name first
   and only take their final name once complete (and verified, for uploads).
 
 ## Status

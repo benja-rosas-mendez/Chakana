@@ -10,5 +10,8 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md). In particular:
 - **Never merge** a pull request without the maintainer's explicit approval.
 - Work on short-lived branches with one pull request per change; CI must pass.
 - English for code and UI, with Spanish translations for user-facing text.
-- Never write code that overwrites or deletes user files on the server. Only Chakana's own
-  temporary files (`.chakana-test-*`, `.chakana-*.partial`) may be deleted.
+- Never write code that overwrites user files. User files may be deleted only when the user
+  chose them and confirmed: in the app through the delete dialog (local items go to the Trash;
+  the dialog's default button is Cancel), in the command-line tool only with `--yes`. Apart
+  from that, only Chakana's own temporary files (`.chakana-test-*`, `.chakana-*.partial`) may
+  be deleted.

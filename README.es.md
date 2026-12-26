@@ -13,7 +13,9 @@ Chakana trae su propio cliente AFP. No instala nada en el Time Capsule.
   tiene que demostrar que también la conoce. Si el servidor no ofrece SRP, Chakana no entra.
 - El contenido de los archivos viaja **sin cifrar** (AFP no cifra los datos).
   Úsalo solo en tu red local.
-- **Nunca sobrescribe ni borra tus archivos.** Las copias van primero a un nombre
+- **Nunca sobrescribe tus archivos y solo borra lo que tú eliges.** Borrar siempre pregunta
+  antes: en esta Mac van a la Papelera; en el Time Capsule, que no tiene Papelera, el diálogo
+  avisa que es para siempre, y Return nunca lo confirma. Las copias van primero a un nombre
   temporal y solo toman su nombre final cuando están completas (y verificadas, al subir).
 
 ## Estado

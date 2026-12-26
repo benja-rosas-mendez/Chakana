@@ -1,4 +1,5 @@
 import AFPClient
+import AppKit
 import Foundation
 
 @MainActor
@@ -18,6 +19,12 @@ final class AppModel: ObservableObject {
         let item: FileItem
     }
 
+    struct PendingDelete: Identifiable {
+        let id = UUID()
+        let side: Side
+        let items: [FileItem]
+    }
+
     let left = PaneModel(kind: .local)
     let right = PaneModel(kind: .remote)
     @Published var active: Side = .left
@@ -25,6 +32,7 @@ final class AppModel: ObservableObject {
     @Published var pendingCopy: PendingCopy?
     @Published var newFolderSide: Side?
     @Published var pendingRename: PendingRename?
+    @Published var pendingDelete: PendingDelete?
     @Published var job: CopyJob?
     @Published var notice: String?
     @Published var verifyUploads = true
@@ -76,6 +84,58 @@ final class AppModel: ObservableObject {
     func prepareNewFolder() {
         guard pane(active).isReady else { return showConnectIfNeeded() }
         newFolderSide = active
+    }
+
+    func prepareDelete() {
+        let pane = pane(active)
+        guard pane.isReady else { return showConnectIfNeeded() }
+        let items = pane.selectedItems
+        guard !items.isEmpty else {
+            notice = localized("Select the files or folders to delete first.",
+                               es: "Primero selecciona los archivos o carpetas que quieres borrar.")
+            return
+        }
+        pendingDelete = PendingDelete(side: active, items: items)
+    }
+
+    // MARK: Keyboard
+
+    private var keyMonitor: Any?
+
+    /// Total Commander style keys for the file lists. Ignored while typing in a text field or
+    /// while a sheet is open, so those keys keep their usual meaning there.
+    func installKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // Local monitors run on the main thread.
+            let handled = MainActor.assumeIsolated { self?.handleKey(event) ?? false }
+            return handled ? nil : event
+        }
+    }
+
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard let window = event.window, window.isKeyWindow, window.attachedSheet == nil,
+              !(window.firstResponder is NSText) else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let pane = pane(active)
+        switch (event.keyCode, modifiers) {
+        case (51, []), (126, [.command]): // Delete (backspace) or ⌘↑: up one folder
+            Task { await pane.goUp() }
+        case (36, []), (76, []), (125, [.command]): // Return, Enter or ⌘↓: open
+            guard let item = pane.focusedItem else { return false }
+            Task { await pane.open(item) }
+        case (51, [.command]), (117, []): // ⌘Delete or Forward Delete: delete, after asking
+            prepareDelete()
+        case (48, []), (48, [.shift]): // Tab: other pane
+            active = other(active)
+        default:
+            guard modifiers.isSubset(of: [.shift]), let characters = event.characters,
+                  let scalar = characters.unicodeScalars.first,
+                  !CharacterSet.controlCharacters.contains(scalar), scalar.value < 0xF700, scalar != " "
+            else { return false }
+            pane.typeSelect(characters)
+        }
+        return true
     }
 
     func prepareRename() {

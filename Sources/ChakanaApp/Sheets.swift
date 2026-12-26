@@ -219,6 +219,83 @@ struct RenameView: View {
     }
 }
 
+@MainActor
+final class DeleteForm: ObservableObject {
+    @Published var isDeleting = false
+    @Published var error: String?
+    let flag = CancelFlag()
+}
+
+struct DeleteConfirmView: View {
+    let pending: AppModel.PendingDelete
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var form = DeleteForm()
+
+    private var isRemote: Bool { model.pane(pending.side).kind == .remote }
+
+    var body: some View {
+        let count = pending.items.count
+        VStack(alignment: .leading, spacing: 12) {
+            Label(isRemote
+                  ? localized("Delete \(count) item(s) permanently?", es: "¿Borrar \(count) elemento(s) para siempre?")
+                  : localized("Move \(count) item(s) to the Trash?", es: "¿Mover \(count) elemento(s) a la Papelera?"),
+                  systemImage: isRemote ? "exclamationmark.triangle.fill" : "trash")
+                .font(.headline)
+                .foregroundStyle(isRemote ? .red : .primary)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(pending.items.prefix(6)) { item in
+                    let kind = FileKind(item)
+                    Label(item.name, systemImage: kind.symbol).lineLimit(1).truncationMode(.middle)
+                }
+                if count > 6 {
+                    Text(localized("and \(count - 6) more", es: "y \(count - 6) más")).foregroundStyle(.secondary)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            Text(isRemote
+                 ? localized("The Time Capsule has no Trash: this cannot be undone. Folders are deleted with everything inside them.",
+                             es: "El Time Capsule no tiene Papelera: esto no se puede deshacer. Las carpetas se borran con todo lo que contienen.")
+                 : localized("You can get them back from the Trash.", es: "Puedes recuperarlos desde la Papelera."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error = form.error { Text(error).foregroundStyle(.red).font(.callout) }
+            HStack {
+                if form.isDeleting { ProgressView().controlSize(.small) }
+                Spacer()
+                Button(localized("Cancel", es: "Cancelar")) {
+                    if form.isDeleting { form.flag.cancel() } else { dismiss() }
+                }
+                .keyboardShortcut(.cancelAction)
+                // Deliberately not the default button: Return must never delete.
+                Button(isRemote ? localized("Delete Permanently", es: "Borrar para siempre")
+                                : localized("Move to Trash", es: "Mover a la Papelera"), role: .destructive) { delete() }
+                    .disabled(form.isDeleting)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+
+    private func delete() {
+        let form = form
+        form.isDeleting = true
+        form.error = nil
+        Task {
+            do {
+                try await model.pane(pending.side).delete(pending.items, flag: form.flag)
+                dismiss()
+            } catch {
+                form.error = error.localizedDescription
+            }
+            form.isDeleting = false
+        }
+    }
+}
+
 struct CopyProgressView: View {
     @ObservedObject var job: CopyJob
     @EnvironmentObject private var model: AppModel
