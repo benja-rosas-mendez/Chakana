@@ -52,6 +52,15 @@ docker run --rm --network chakana-net -v "$PWD:/w" -w /w -e CHAKANA_PASSWORD="$P
         diff -r "/tmp/tree/Fotos $host" "/tmp/back/Fotos $host"
         test -d "/tmp/back/Fotos $host/Año 2026/vacía"
         echo "folder identical"
+        # Deleting needs --yes, removes the whole folder, and leaves everything else alone.
+        set +e; $C delete $host Data "Fotos $host" --user tester; status=$?; set -e
+        [ $status -ne 0 ] || { echo "delete ran without --yes"; exit 1; }
+        $C ls $host Data "Fotos $host/Año 2026" --user tester >/dev/null
+        $C delete $host Data "Fotos $host" --user tester --yes
+        set +e; $C ls $host Data "Fotos $host" --user tester; status=$?; set -e
+        [ $status -ne 0 ] || { echo "the folder is still there"; exit 1; }
+        $C ls $host Data --user tester | grep -q "other-$host.bin" || { echo "delete removed too much"; exit 1; }
+        echo "delete ok"
         $C cleanup $host Data --user tester
         CHAKANA_PASSWORD=wrong $C volumes $host --user tester && exit 1 || echo "wrong password refused"
     done

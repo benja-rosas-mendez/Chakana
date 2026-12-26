@@ -10,6 +10,7 @@ let usage = localized("""
       get     <ip> <volume> <path> <destination> Copy a file or folder to this Mac
       put     <ip> <volume> <path> <folder>      Copy a file or folder to the server
       rename  <ip> <volume> <path> <new-name>    Rename a file or folder (never replaces one)
+      delete  <ip> <volume> <path> --yes         Permanently delete a file or folder (no Trash)
       test    <ip> <volume> [folder]             Upload a test file, download it, compare it, delete it
       cleanup <ip> <volume> [folder]             Delete files left by an interrupted Chakana copy or test
 
@@ -22,6 +23,7 @@ let usage = localized("""
       --no-verify        Do not read uploads back to compare them
 
     Never overwrites files: existing ones are skipped (exit code 2).
+    Only "delete" removes your files, and only with --yes.
     The password is asked for when connecting and is never stored.
     Set CHAKANA_LANG=es for Spanish.
     """, es: """
@@ -33,6 +35,7 @@ let usage = localized("""
       get     <ip> <volumen> <ruta> <destino>    Copia un archivo o carpeta a esta Mac
       put     <ip> <volumen> <ruta> <carpeta>    Copia un archivo o carpeta al servidor
       rename  <ip> <volumen> <ruta> <nombre>     Renombra un archivo o carpeta (nunca reemplaza otro)
+      delete  <ip> <volumen> <ruta> --yes        Borra para siempre un archivo o carpeta (sin Papelera)
       test    <ip> <volumen> [carpeta]           Sube un archivo de prueba, lo baja, lo compara y lo borra
       cleanup <ip> <volumen> [carpeta]           Borra archivos que dejó una copia o prueba de Chakana interrumpida
 
@@ -45,6 +48,7 @@ let usage = localized("""
       --no-verify        No relee lo subido para compararlo
 
     Nunca sobrescribe archivos: los que ya existen se omiten (código de salida 2).
+    Solo "delete" borra tus archivos, y solo con --yes.
     La contraseña se pide al conectar y nunca se guarda.
     """)
 
@@ -91,7 +95,7 @@ func summarize(_ copy: () throws -> CopyProgress) throws {
 
 func run() throws {
     var positional: [String] = []
-    var user = "mac", port: UInt16 = 548, testMB = 100
+    var user = "mac", port: UInt16 = 548, testMB = 100, confirmed = false
     var options = TransferOptions()
     var arguments = CommandLine.arguments.dropFirst()
 
@@ -111,6 +115,7 @@ func run() throws {
         case "--window": options.window = try number(1...64)
         case "--block-kb": options.blockSize = try number(4...16_384) * 1024
         case "--no-verify": options.verify = false
+        case "--yes": confirmed = true
         case let other where other.hasPrefix("--"): throw UsageError()
         default: positional.append(argument)
         }
@@ -121,6 +126,7 @@ func run() throws {
     switch command {
     case "info", "volumes": expected = 0...0
     case "ls", "test", "cleanup": expected = 1...2
+    case "delete": expected = 2...2
     case "get", "put", "rename": expected = 3...3
     default: throw UsageError()
     }
@@ -201,6 +207,18 @@ func run() throws {
         try session.renameItem(volume, directory: folder(path.deletingLastPathComponent),
                                from: path.lastPathComponent, to: rest[2])
         print(localized("Renamed to \(rest[2])", es: "Renombrado como \(rest[2])"))
+
+    case "delete":
+        guard confirmed else {
+            fail(localized("This permanently deletes \(rest[1]) and everything inside it. Add --yes to confirm.",
+                           es: "Esto borra para siempre \(rest[1]) y todo lo que contiene. Agrega --yes para confirmar."))
+        }
+        let path = rest[1] as NSString
+        guard !path.lastPathComponent.isEmpty, path.lastPathComponent != "/" else { throw UsageError() }
+        var count = 0
+        try session.deleteItem(volume, directory: folder(path.deletingLastPathComponent),
+                               name: path.lastPathComponent, onDeleted: { _ in count += 1 })
+        print(localized("Deleted \(count) item(s).", es: "Se borraron \(count) elemento(s)."))
 
     case "cleanup":
         let removed = try session.removeLeftovers(volume, directory: folder(rest.count > 1 ? rest[1] : ""))

@@ -76,6 +76,7 @@ public enum AFPError: Error, LocalizedError, Equatable {
     private static let names: [Int32: (en: String, es: String)] = [
         -5000: ("access denied", "acceso denegado"),
         -5006: ("file is in use", "el archivo está en uso"),
+        -5007: ("folder is not empty", "la carpeta no está vacía"),
         -5008: ("disk full", "disco lleno"),
         -5010: ("file is in use", "el archivo está en uso"),
         -5014: ("internal server error", "error interno del servidor"),

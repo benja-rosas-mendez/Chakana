@@ -296,7 +296,31 @@ public final class AFPSession {
         try call(message, to)
     }
 
-    /// Internal on purpose: only used on temporary files this client created.
+    /// Permanently deletes one item the user chose, and for a folder everything inside it.
+    /// AFP has no trash, so callers must ask the user first. Stops at the first error, leaving
+    /// whatever was not deleted yet in place. `isCancelled` is checked before each item.
+    public func deleteItem(_ volume: Volume, directory: UInt32, name: String,
+                           isCancelled: () -> Bool = { false },
+                           onDeleted: (String) -> Void = { _ in }) throws {
+        let item = try entry(volume, directory: directory, name: name)
+        try deleteTree(volume, parent: directory, item: item, path: name, isCancelled: isCancelled, onDeleted: onDeleted)
+    }
+
+    private func deleteTree(_ volume: Volume, parent: UInt32, item: Entry, path: String,
+                            isCancelled: () -> Bool, onDeleted: (String) -> Void) throws {
+        if isCancelled() { throw AFPError.cancelled }
+        if item.isDirectory {
+            for child in try list(volume, directory: item.id) {
+                try deleteTree(volume, parent: item.id, item: child, path: path + "/" + child.name,
+                               isCancelled: isCancelled, onDeleted: onDeleted)
+            }
+        }
+        try delete(volume, directory: parent, name: item.name)
+        onDeleted(path)
+    }
+
+    /// Deletes one file or empty folder. Used for Chakana's own temporary files, and by
+    /// `deleteItem` for items the user chose.
     func delete(_ volume: Volume, directory: UInt32, name: String) throws {
         var message: [UInt8] = [0x08, 0]
         message.appendBE(volume.id)

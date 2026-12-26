@@ -116,6 +116,64 @@ final class PaneModel: ObservableObject {
         selection = [left]
     }
 
+    /// Jumps straight to a folder above the current one, from the path bar.
+    struct Crumb: Identifiable {
+        let id: Int
+        let title: String
+    }
+
+    var crumbs: [Crumb] {
+        switch kind {
+        case .local:
+            let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.pathComponents
+            let parts = localURL.standardizedFileURL.pathComponents
+            let start = parts.starts(with: home) ? home.count - 1 : 0
+            return (start..<parts.count).map { i in
+                Crumb(id: i, title: i == start && start > 0 ? "~" : parts[i] == "/" ? "/" : parts[i])
+            }
+        case .remote:
+            guard connection != nil, let volumeName else { return [] }
+            return [Crumb(id: 0, title: volumeName)]
+                + remotePath.enumerated().map { Crumb(id: $0.offset + 1, title: $0.element) }
+        }
+    }
+
+    func jump(to crumb: Crumb) async {
+        let left: String?
+        switch kind {
+        case .local:
+            let parts = localURL.standardizedFileURL.pathComponents
+            guard crumb.id < parts.count - 1 else { return }
+            left = parts[crumb.id + 1]
+            localURL = URL(fileURLWithPath: NSString.path(withComponents: Array(parts.prefix(crumb.id + 1))), isDirectory: true)
+        case .remote:
+            guard crumb.id < remotePath.count else { return }
+            left = remotePath[crumb.id]
+            remotePath = Array(remotePath.prefix(crumb.id))
+        }
+        await reload()
+        if let left { selection = [left] }
+    }
+
+    /// Type-to-select: typing letters selects the first item whose name starts with them.
+    private var typed = ""
+    private var lastTyped = Date.distantPast
+
+    func typeSelect(_ characters: String) {
+        let now = Date()
+        typed = now.timeIntervalSince(lastTyped) > 1 ? characters : typed + characters
+        lastTyped = now
+        let prefix = typed.lowercased()
+        if let match = items.first(where: { !$0.isParent && $0.name.lowercased().hasPrefix(prefix) }) {
+            selection = [match.id]
+        }
+    }
+
+    var focusedItem: FileItem? {
+        let chosen = items.filter { selection.contains($0.id) }
+        return chosen.count == 1 ? chosen.first : nil
+    }
+
     // MARK: Time Capsule connection
 
     func attach(_ connection: RemoteConnection) async {
@@ -140,6 +198,38 @@ final class PaneModel: ObservableObject {
         loaded = []
         selection = []
         arrange()
+    }
+
+    // MARK: Delete
+
+    /// Local items go to the Trash. Items on the Time Capsule are deleted permanently,
+    /// folders with everything inside. Callers must have asked the user first.
+    func delete(_ chosen: [FileItem], flag: CancelFlag) async throws {
+        let chosen = chosen.filter { !$0.isParent }
+        guard !chosen.isEmpty else { return }
+        defer { Task { await reload() } }
+        switch kind {
+        case .local:
+            let urls = chosen.compactMap(\.url)
+            try await Task.detached(priority: .userInitiated) {
+                for url in urls {
+                    if flag.isCancelled { throw AFPError.cancelled }
+                    try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                }
+            }.value
+        case .remote:
+            guard let connection, let volumeName else { return }
+            let path = remotePath.joined(separator: "/")
+            let names = chosen.map(\.name)
+            try await connection.perform { session, volume in
+                let volume = try volume(volumeName)
+                let folder = try session.resolve(volume, path: path)?.id ?? AFPSession.rootDirectory
+                for name in names {
+                    try session.deleteItem(volume, directory: folder, name: name, isCancelled: { flag.isCancelled })
+                }
+            }
+        }
+        selection = []
     }
 
     // MARK: Rename

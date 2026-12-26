@@ -43,6 +43,8 @@ struct ChakanaCommands: Commands {
                 .keyboardShortcut(.f6, modifiers: .shift)
             Button(localized("New Folder…", es: "Nueva carpeta…")) { model.prepareNewFolder() }
                 .keyboardShortcut(.f7, modifiers: [])
+            Button(localized("Delete…", es: "Borrar…")) { model.prepareDelete() }
+                .keyboardShortcut(.f8, modifiers: [])
         }
         CommandGroup(after: .toolbar) {
             Button(localized("Refresh", es: "Actualizar")) { model.refreshBoth() }
@@ -57,4 +59,5 @@ extension KeyEquivalent {
     static let f5 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF5FunctionKey))!))
     static let f6 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF6FunctionKey))!))
     static let f7 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF7FunctionKey))!))
+    static let f8 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF8FunctionKey))!))
 }
