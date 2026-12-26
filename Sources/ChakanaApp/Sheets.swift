@@ -1,64 +1,81 @@
 import AFPClient
 import SwiftUI
 
+// Sheet state lives in small ObservableObjects instead of @State: in the macOS 27 SDK, @State
+// is a macro whose plugin ships only with Xcode, so it does not build with the Command Line Tools.
+
+@MainActor
+final class ConnectForm: ObservableObject {
+    @Published var host = ""
+    @Published var user = "admin"
+    @Published var password = ""
+    @Published var remember = true
+    @Published var isConnecting = false
+    @Published var error: String?
+}
+
+@MainActor
+final class NewFolderForm: ObservableObject {
+    @Published var name = ""
+    @Published var error: String?
+}
+
 struct ConnectView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var host = ""
-    @State private var user = "admin"
-    @State private var password = ""
-    @State private var remember = true
-    @State private var isConnecting = false
-    @State private var error: String?
+    @StateObject private var form = ConnectForm()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(localized("Connect to Time Capsule", es: "Conectar al Time Capsule")).font(.headline)
             Form {
-                TextField(localized("Address", es: "Dirección"), text: $host, prompt: Text("192.0.2.10"))
-                TextField(localized("User", es: "Usuario"), text: $user)
-                SecureField(localized("Password", es: "Contraseña"), text: $password)
-                Toggle(localized("Remember password in Keychain", es: "Recordar la contraseña en el Llavero"), isOn: $remember)
+                TextField(localized("Address", es: "Dirección"), text: $form.host, prompt: Text("192.0.2.10"))
+                TextField(localized("User", es: "Usuario"), text: $form.user)
+                SecureField(localized("Password", es: "Contraseña"), text: $form.password)
+                Toggle(localized("Remember password in Keychain", es: "Recordar la contraseña en el Llavero"), isOn: $form.remember)
             }
             Text(localized("Sign-in uses SRP: your password never travels over the network. File contents are not encrypted, so use Chakana on your own network.",
                            es: "El acceso usa SRP: tu contraseña nunca viaja por la red. El contenido de los archivos no va cifrado, así que usa Chakana en tu propia red."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let error {
+            if let error = form.error {
                 Text(error).foregroundStyle(.red).font(.callout)
             }
             HStack {
-                if isConnecting { ProgressView().controlSize(.small) }
+                if form.isConnecting { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(localized("Cancel", es: "Cancelar")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(localized("Connect", es: "Conectar")) { connect() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(host.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty || isConnecting)
+                    .disabled(form.host.trimmingCharacters(in: .whitespaces).isEmpty || form.password.isEmpty || form.isConnecting)
             }
         }
         .padding(20)
         .frame(width: 420)
         .onAppear {
-            host = model.lastHost
-            user = model.lastUser
-            if !host.isEmpty, let saved = Keychain.password(host: host, user: user) { password = saved }
+            form.host = model.lastHost
+            form.user = model.lastUser
+            if !form.host.isEmpty, let saved = Keychain.password(host: form.host, user: form.user) {
+                form.password = saved
+            }
         }
     }
 
     private func connect() {
-        isConnecting = true
-        error = nil
-        let host = host.trimmingCharacters(in: .whitespaces)
+        let form = form
+        form.isConnecting = true
+        form.error = nil
+        let host = form.host.trimmingCharacters(in: .whitespaces)
         Task {
             do {
-                try await model.connect(host: host, user: user, password: password, remember: remember)
+                try await model.connect(host: host, user: form.user, password: form.password, remember: form.remember)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                form.error = error.localizedDescription
             }
-            isConnecting = false
+            form.isConnecting = false
         }
     }
 }
@@ -112,22 +129,21 @@ struct NewFolderView: View {
     let side: AppModel.Side
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var error: String?
+    @StateObject private var form = NewFolderForm()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(localized("New folder in:", es: "Nueva carpeta en:")).font(.headline)
             Text(model.pane(side).title).lineLimit(1).truncationMode(.head)
-            TextField(localized("Name", es: "Nombre"), text: $name)
-            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            TextField(localized("Name", es: "Nombre"), text: $form.name)
+            if let error = form.error { Text(error).foregroundStyle(.red).font(.callout) }
             HStack {
                 Spacer()
                 Button(localized("Cancel", es: "Cancelar")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(localized("Create", es: "Crear")) { create() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || name.contains("/"))
+                    .disabled(form.name.trimmingCharacters(in: .whitespaces).isEmpty || form.name.contains("/"))
             }
         }
         .padding(20)
@@ -135,13 +151,14 @@ struct NewFolderView: View {
     }
 
     private func create() {
-        let name = name.trimmingCharacters(in: .whitespaces)
+        let form = form
+        let name = form.name.trimmingCharacters(in: .whitespaces)
         Task {
             do {
                 try await model.pane(side).createFolder(named: name)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                form.error = error.localizedDescription
             }
         }
     }

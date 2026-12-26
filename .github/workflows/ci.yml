@@ -25,6 +25,13 @@ jobs:
         run: swift build -c release
       - name: Test
         run: swift test
+      - name: No SwiftUI macros that need Xcode
+        # With only the Command Line Tools, macro-based wrappers such as @State
+        # do not build against the macOS 27 SDK. CI has Xcode, so check by hand.
+        run: |
+          if grep -rnE '@(State|Observable|Bindable|Entry|Previewable)\b' Sources/ChakanaApp; then
+            echo "Use ObservableObject with @StateObject or @Published instead."; exit 1
+          fi
       - name: Build Chakana.app
         run: ./scripts/build-app.sh
       - name: Package Chakana.app
