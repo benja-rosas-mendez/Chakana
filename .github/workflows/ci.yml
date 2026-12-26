@@ -25,6 +25,15 @@ jobs:
         run: swift build -c release
       - name: Test
         run: swift test
+      - name: Build Chakana.app
+        run: ./scripts/build-app.sh
+      - name: Package Chakana.app
+        run: ditto -c -k --keepParent build/Chakana.app build/Chakana.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chakana-app
+          path: build/Chakana.zip
+          retention-days: 14
 
   linux:
     name: Linux (protocol code only)
@@ -37,3 +46,12 @@ jobs:
         run: swift build
       - name: Test
         run: swift test
+
+  integration:
+    name: Integration (Netatalk in Docker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run against a local AFP server, directly and with 256 KB reads
+        run: ./scripts/integration-test.sh
