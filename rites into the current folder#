@@ -1,0 +1,1 @@
+for k,v in designs.items(): open(f"{k}.svg","w").write(v)  

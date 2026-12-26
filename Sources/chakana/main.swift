@@ -7,20 +7,22 @@ let usage = localized("""
       info    <ip>                               Identify the server (no password needed)
       volumes <ip>                               List the volumes
       ls      <ip> <volume> [path]               List a folder
-      get     <ip> <volume> <path> <destination> Copy a file to this Mac
-      put     <ip> <volume> <file> <folder>      Copy a file to the server
+      get     <ip> <volume> <path> <destination> Copy a file or folder to this Mac
+      put     <ip> <volume> <path> <folder>      Copy a file or folder to the server
+      rename  <ip> <volume> <path> <new-name>    Rename a file or folder (never replaces one)
       test    <ip> <volume> [folder]             Upload a test file, download it, compare it, delete it
       cleanup <ip> <volume> [folder]             Delete files left by an interrupted Chakana copy or test
 
     Options:
-      --user <name>      Default: admin
+      --user <name>      Default: mac
       --port <n>         Default: 548
       --mb <n>           Size of the "test" file (default: 100)
       --window <n>       Requests in flight (default: 4)
       --block-kb <n>     Block size in KB (default: 1024)
       --no-verify        Do not read uploads back to compare them
 
-    Never overwrites files. The password is asked for when connecting and is never stored.
+    Never overwrites files: existing ones are skipped (exit code 2).
+    The password is asked for when connecting and is never stored.
     Set CHAKANA_LANG=es for Spanish.
     """, es: """
     Uso: chakana <orden> <servidor> [argumentos] [opciones]
@@ -28,20 +30,22 @@ let usage = localized("""
       info    <ip>                               Identifica el servidor (no pide contraseña)
       volumes <ip>                               Muestra los volúmenes
       ls      <ip> <volumen> [ruta]              Lista una carpeta
-      get     <ip> <volumen> <ruta> <destino>    Copia un archivo a esta Mac
-      put     <ip> <volumen> <archivo> <carpeta> Copia un archivo al servidor
+      get     <ip> <volumen> <ruta> <destino>    Copia un archivo o carpeta a esta Mac
+      put     <ip> <volumen> <ruta> <carpeta>    Copia un archivo o carpeta al servidor
+      rename  <ip> <volumen> <ruta> <nombre>     Renombra un archivo o carpeta (nunca reemplaza otro)
       test    <ip> <volumen> [carpeta]           Sube un archivo de prueba, lo baja, lo compara y lo borra
       cleanup <ip> <volumen> [carpeta]           Borra archivos que dejó una copia o prueba de Chakana interrumpida
 
     Opciones:
-      --user <nombre>    Por defecto: admin
+      --user <nombre>    Por defecto: mac
       --port <n>         Por defecto: 548
       --mb <n>           Tamaño del archivo de "test" (por defecto: 100)
       --window <n>       Peticiones simultáneas (por defecto: 4)
       --block-kb <n>     Tamaño de bloque en KB (por defecto: 1024)
       --no-verify        No relee lo subido para compararlo
 
-    Nunca sobrescribe archivos. La contraseña se pide al conectar y nunca se guarda.
+    Nunca sobrescribe archivos: los que ya existen se omiten (código de salida 2).
+    La contraseña se pide al conectar y nunca se guarda.
     """)
 
 struct UsageError: Error {}
@@ -70,9 +74,24 @@ func timed<T>(_ label: String, bytes: UInt64, _ body: () throws -> T) rethrows -
     return result
 }
 
+/// Runs a copy and prints what it did. Exits with an error if anything was skipped.
+func summarize(_ copy: () throws -> CopyProgress) throws {
+    let start = DispatchTime.now().uptimeNanoseconds
+    let progress = try copy()
+    let seconds = max(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9, 1e-6)
+    let copied = progress.filesDone - progress.skipped.count
+    let speed = String(format: "%.1f s, %.1f MB/s", seconds, Double(progress.bytesCopied) / 1e6 / seconds)
+    print(localized("\(max(copied, 0)) of \(progress.filesTotal) files copied, \(megabytes(progress.bytesCopied)) in \(speed)",
+                    es: "\(max(copied, 0)) de \(progress.filesTotal) archivos copiados, \(megabytes(progress.bytesCopied)) en \(speed)"))
+    guard !progress.skipped.isEmpty else { return }
+    print(localized("Skipped, already there or not copyable:", es: "Omitidos, ya existían o no se pueden copiar:"))
+    for name in progress.skipped { print("  \(name)") }
+    exit(2)
+}
+
 func run() throws {
     var positional: [String] = []
-    var user = "admin", port: UInt16 = 548, testMB = 100
+    var user = "mac", port: UInt16 = 548, testMB = 100
     var options = TransferOptions()
     var arguments = CommandLine.arguments.dropFirst()
 
@@ -102,7 +121,7 @@ func run() throws {
     switch command {
     case "info", "volumes": expected = 0...0
     case "ls", "test", "cleanup": expected = 1...2
-    case "get", "put": expected = 3...3
+    case "get", "put", "rename": expected = 3...3
     default: throw UsageError()
     }
     guard expected.contains(rest.count) else { throw UsageError() }
@@ -148,28 +167,40 @@ func run() throws {
               : localized("\(entries.count) items", es: "\(entries.count) elementos"))
 
     case "get":
-        guard let file = try session.resolve(volume, path: rest[1]), !file.isDirectory else {
-            fail(localized("Not a file: \(rest[1])", es: "No es un archivo: \(rest[1])"))
+        guard let item = try session.resolve(volume, path: rest[1]) else {
+            fail(localized("Not found: \(rest[1])", es: "No existe: \(rest[1])"))
         }
         let parent = try folder((rest[1] as NSString).deletingLastPathComponent)
-        var target = URL(fileURLWithPath: rest[2])
+        let target = URL(fileURLWithPath: rest[2])
         var isFolder: ObjCBool = false
-        if FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder), isFolder.boolValue {
-            target.appendPathComponent(file.name)
-        }
-        try timed(localized("Download", es: "Bajada"), bytes: file.size) {
-            try session.download(volume, file: file, from: parent, to: target, options: options)
+        let targetIsFolder = FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) && isFolder.boolValue
+        if !item.isDirectory && !targetIsFolder {
+            try timed(localized("Download", es: "Bajada"), bytes: item.size) {
+                try session.download(volume, file: item, from: parent, to: target, options: options)
+            }
+        } else {
+            guard targetIsFolder else { fail(localized("Not a folder: \(rest[2])", es: "No es una carpeta: \(rest[2])")) }
+            let copier = TreeCopier(session: session, volume: volume, options: options)
+            try summarize { try copier.download([item], from: parent, to: target) }
         }
 
     case "put":
         let source = URL(fileURLWithPath: rest[1])
-        let size = try FileManager.default.attributesOfItem(atPath: source.path)[.size] as? UInt64 ?? 0
-        let label = options.verify ? localized("Upload and verify", es: "Subida y verificación")
-                                   : localized("Upload", es: "Subida")
-        try timed(label, bytes: size) {
-            try session.upload(source, to: volume, directory: folder(rest[2]),
-                               name: source.lastPathComponent, options: options)
+        guard FileManager.default.fileExists(atPath: source.path) else {
+            fail(localized("Not found: \(rest[1])", es: "No existe: \(rest[1])"))
         }
+        let destination = try folder(rest[2])
+        let copier = TreeCopier(session: session, volume: volume, options: options)
+        try summarize { try copier.upload([source], to: destination) }
+
+    case "rename":
+        guard try session.resolve(volume, path: rest[1]) != nil else {
+            fail(localized("Not found: \(rest[1])", es: "No existe: \(rest[1])"))
+        }
+        let path = rest[1] as NSString
+        try session.renameItem(volume, directory: folder(path.deletingLastPathComponent),
+                               from: path.lastPathComponent, to: rest[2])
+        print(localized("Renamed to \(rest[2])", es: "Renombrado como \(rest[2])"))
 
     case "cleanup":
         let removed = try session.removeLeftovers(volume, directory: folder(rest.count > 1 ? rest[1] : ""))

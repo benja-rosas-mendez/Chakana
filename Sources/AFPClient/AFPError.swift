@@ -9,12 +9,14 @@ public enum AFPError: Error, LocalizedError, Equatable {
     case srpUnavailable(offered: [String])
     case unknownSRPGroup
     case wrongCredentials
+    case unknownUser(String)
     case serverNotAuthenticated
     case notFound(String)
     case alreadyExists(String)
     case nameTooLong(String)
     case shortTransfer(expected: UInt64, actual: UInt64)
     case verificationFailed
+    case cancelled
     case server(code: Int32)
 
     static let objectExists: Int32 = -5017
@@ -44,6 +46,9 @@ public enum AFPError: Error, LocalizedError, Equatable {
                              es: "El servidor propuso parámetros SRP desconocidos.")
         case .wrongCredentials:
             return localized("Wrong user name or password.", es: "Usuario o contraseña incorrectos.")
+        case .unknownUser(let name):
+            return localized("The Time Capsule has no user named \"\(name)\". If it is protected with a disk or device password, use the user name \"mac\".",
+                             es: "El Time Capsule no tiene un usuario llamado \"\(name)\". Si está protegido con una contraseña de disco o de dispositivo, usa el usuario \"mac\".")
         case .serverNotAuthenticated:
             return localized("The server could not prove it knows the password. Connection canceled.",
                              es: "El servidor no pudo demostrar que conoce la contraseña. Conexión cancelada.")
@@ -60,6 +65,8 @@ public enum AFPError: Error, LocalizedError, Equatable {
         case .verificationFailed:
             return localized("Verification failed: the data read back does not match.",
                              es: "La verificación falló: los datos leídos no coinciden.")
+        case .cancelled:
+            return localized("Canceled.", es: "Cancelado.")
         case .server(let code):
             guard let name = Self.names[code] else { return "AFP error \(code)" }
             return localized("AFP error \(code): \(name.en)", es: "Error AFP \(code): \(name.es)")
