@@ -142,6 +142,32 @@ final class PaneModel: ObservableObject {
         arrange()
     }
 
+    // MARK: Rename
+
+    /// Renames one item in the current folder. Never replaces: an existing name is refused.
+    func rename(_ item: FileItem, to newName: String) async throws {
+        guard !item.isParent, item.name != newName else { return }
+        switch kind {
+        case .local:
+            let folder = localURL
+            let oldName = item.name
+            try await Task.detached(priority: .userInitiated) {
+                try LocalFiles.rename(in: folder, from: oldName, to: newName)
+            }.value
+        case .remote:
+            guard let connection, let volumeName else { return }
+            let path = remotePath.joined(separator: "/")
+            let oldName = item.name
+            try await connection.perform { session, volume in
+                let volume = try volume(volumeName)
+                let folder = try session.resolve(volume, path: path)?.id ?? AFPSession.rootDirectory
+                try session.renameItem(volume, directory: folder, from: oldName, to: newName)
+            }
+        }
+        await reload()
+        selection = [newName]
+    }
+
     // MARK: New folder
 
     func createFolder(named name: String) async throws {

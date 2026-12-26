@@ -28,6 +28,18 @@ docker run --rm --network chakana-net -v "$PWD:/w" -w /w -e CHAKANA_PASSWORD="$P
         rm /tmp/back.bin
         set +e; $C put $host Data /tmp/sample-$host.bin "" --user tester; status=$?; set -e
         [ $status -eq 2 ] || { echo "expected the existing file to be skipped"; exit 1; }
+        # Renaming: a free name works, a taken name is refused and both files stay intact.
+        head -c 1000 /dev/urandom > /tmp/other-$host.bin
+        $C put $host Data /tmp/other-$host.bin "" --user tester
+        $C rename $host Data sample-$host.bin "renamed $host ñ.bin" --user tester
+        set +e; $C rename $host Data other-$host.bin "renamed $host ñ.bin" --user tester; status=$?; set -e
+        [ $status -ne 0 ] || { echo "rename replaced an existing file"; exit 1; }
+        $C get $host Data "renamed $host ñ.bin" /tmp/back.bin --user tester
+        cmp /tmp/sample-$host.bin /tmp/back.bin && rm /tmp/back.bin
+        $C get $host Data other-$host.bin /tmp/back.bin --user tester
+        cmp /tmp/other-$host.bin /tmp/back.bin && rm /tmp/back.bin
+        $C rename $host Data "renamed $host ñ.bin" "Renamed $host Ñ.bin" --user tester
+        echo "rename ok"
         # Whole folders, with nested folders, accented names and an empty file.
         rm -rf /tmp/tree /tmp/back && mkdir -p "/tmp/tree/Fotos $host/Año 2026/vacía" /tmp/back
         head -c 600000 /dev/urandom > "/tmp/tree/Fotos $host/uno.jpg"

@@ -22,6 +22,26 @@ struct FileItem: Identifiable, Hashable, Sendable {
 }
 
 enum LocalFiles {
+    /// Renames inside one folder without ever replacing an existing item. Only a change of
+    /// letter case may land on the "same" name, since the Mac's disk usually ignores case.
+    static func rename(in folder: URL, from oldName: String, to newName: String) throws {
+        let source = folder.appendingPathComponent(oldName)
+        let target = folder.appendingPathComponent(newName)
+        let caseOnly = oldName.precomposedStringWithCanonicalMapping.lowercased()
+            == newName.precomposedStringWithCanonicalMapping.lowercased()
+        if !caseOnly, FileManager.default.fileExists(atPath: target.path) {
+            throw AFPError.alreadyExists(newName)
+        }
+        // rename(2) via renamex_np with RENAME_EXCL refuses to replace an existing item, even if
+        // one appears between the check above and this call.
+        let flags: UInt32 = caseOnly ? 0 : UInt32(RENAME_EXCL)
+        guard renamex_np(source.path, target.path, flags) == 0 else {
+            if errno == EEXIST { throw AFPError.alreadyExists(newName) }
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: source.path,
+                NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)])
+        }
+    }
+
     static func list(_ folder: URL) throws -> [FileItem] {
         let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .isPackageKey]
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)

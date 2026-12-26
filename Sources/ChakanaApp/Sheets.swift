@@ -7,11 +7,23 @@ import SwiftUI
 @MainActor
 final class ConnectForm: ObservableObject {
     @Published var host = ""
-    @Published var user = "admin"
+    @Published var user = "mac"
     @Published var password = ""
     @Published var remember = true
     @Published var isConnecting = false
     @Published var error: String?
+}
+
+@MainActor
+final class RenameForm: ObservableObject {
+    @Published var name = ""
+    @Published var error: String?
+}
+
+/// A name the user typed for a new or renamed item: not empty, and no "/" or ":".
+func isValidItemName(_ raw: String) -> Bool {
+    let name = raw.trimmingCharacters(in: .whitespaces)
+    return !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains(":")
 }
 
 @MainActor
@@ -143,7 +155,7 @@ struct NewFolderView: View {
                     .keyboardShortcut(.cancelAction)
                 Button(localized("Create", es: "Crear")) { create() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(form.name.trimmingCharacters(in: .whitespaces).isEmpty || form.name.contains("/"))
+                    .disabled(!isValidItemName(form.name))
             }
         }
         .padding(20)
@@ -156,6 +168,49 @@ struct NewFolderView: View {
         Task {
             do {
                 try await model.pane(side).createFolder(named: name)
+                dismiss()
+            } catch {
+                form.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct RenameView: View {
+    let pending: AppModel.PendingRename
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var form = RenameForm()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(localized("Rename “\(pending.item.name)” to:", es: "Renombrar “\(pending.item.name)” como:"))
+                .font(.headline).lineLimit(2).truncationMode(.middle)
+            TextField(localized("Name", es: "Nombre"), text: $form.name)
+            Text(localized("If the name is already taken, nothing is renamed.",
+                           es: "Si el nombre ya existe, no se renombra nada."))
+                .font(.caption).foregroundStyle(.secondary)
+            if let error = form.error { Text(error).foregroundStyle(.red).font(.callout) }
+            HStack {
+                Spacer()
+                Button(localized("Cancel", es: "Cancelar")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(localized("Rename", es: "Renombrar")) { rename() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!isValidItemName(form.name) || form.name.trimmingCharacters(in: .whitespaces) == pending.item.name)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
+        .onAppear { form.name = pending.item.name }
+    }
+
+    private func rename() {
+        let form = form
+        let name = form.name.trimmingCharacters(in: .whitespaces)
+        Task {
+            do {
+                try await model.pane(pending.side).rename(pending.item, to: name)
                 dismiss()
             } catch {
                 form.error = error.localizedDescription

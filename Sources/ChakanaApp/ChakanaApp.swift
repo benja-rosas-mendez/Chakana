@@ -39,6 +39,8 @@ struct ChakanaCommands: Commands {
             Divider()
             Button(localized("Copy to Other Pane", es: "Copiar al otro panel")) { model.prepareCopy() }
                 .keyboardShortcut(.f5, modifiers: [])
+            Button(localized("Rename…", es: "Renombrar…")) { model.prepareRename() }
+                .keyboardShortcut(.f6, modifiers: .shift)
             Button(localized("New Folder…", es: "Nueva carpeta…")) { model.prepareNewFolder() }
                 .keyboardShortcut(.f7, modifiers: [])
         }
@@ -53,5 +55,6 @@ struct ChakanaCommands: Commands {
 
 extension KeyEquivalent {
     static let f5 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF5FunctionKey))!))
+    static let f6 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF6FunctionKey))!))
     static let f7 = KeyEquivalent(Character(UnicodeScalar(UInt32(NSF7FunctionKey))!))
 }

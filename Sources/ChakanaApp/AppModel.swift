@@ -12,12 +12,19 @@ final class AppModel: ObservableObject {
         let destination: String
     }
 
+    struct PendingRename: Identifiable {
+        let id = UUID()
+        let side: Side
+        let item: FileItem
+    }
+
     let left = PaneModel(kind: .local)
     let right = PaneModel(kind: .remote)
     @Published var active: Side = .left
     @Published var showConnect = false
     @Published var pendingCopy: PendingCopy?
     @Published var newFolderSide: Side?
+    @Published var pendingRename: PendingRename?
     @Published var job: CopyJob?
     @Published var notice: String?
     @Published var verifyUploads = true
@@ -30,7 +37,7 @@ final class AppModel: ObservableObject {
     // MARK: Connection
 
     var lastHost: String { defaults.string(forKey: "lastHost") ?? "" }
-    var lastUser: String { defaults.string(forKey: "lastUser") ?? "admin" }
+    var lastUser: String { defaults.string(forKey: "lastUser") ?? "mac" }
 
     /// Reconnects at launch when the password for the last Time Capsule is in the keychain.
     func connectAtLaunch() {
@@ -69,6 +76,17 @@ final class AppModel: ObservableObject {
     func prepareNewFolder() {
         guard pane(active).isReady else { return showConnectIfNeeded() }
         newFolderSide = active
+    }
+
+    func prepareRename() {
+        let pane = pane(active)
+        guard pane.isReady else { return showConnectIfNeeded() }
+        let items = pane.selectedItems
+        guard items.count == 1, let item = items.first else {
+            notice = localized("Select one file or folder to rename.", es: "Selecciona un archivo o carpeta para renombrar.")
+            return
+        }
+        pendingRename = PendingRename(side: active, item: item)
     }
 
     func prepareCopy() {

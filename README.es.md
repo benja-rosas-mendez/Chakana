@@ -27,6 +27,7 @@ swift build -c release
 .build/release/chakana ls 192.0.2.10 Data
 .build/release/chakana test 192.0.2.10 Data
 .build/release/chakana cleanup 192.0.2.10 Data   # borra lo que dejó una copia o prueba interrumpida
+.build/release/chakana rename 192.0.2.10 Data "Nombre viejo.txt" "Nombre nuevo.txt"   # nunca reemplaza nada
 ```
 
 Requiere las Command Line Tools de Xcode (`xcode-select --install`).

@@ -9,6 +9,7 @@ public enum AFPError: Error, LocalizedError, Equatable {
     case srpUnavailable(offered: [String])
     case unknownSRPGroup
     case wrongCredentials
+    case unknownUser(String)
     case serverNotAuthenticated
     case notFound(String)
     case alreadyExists(String)
@@ -45,6 +46,9 @@ public enum AFPError: Error, LocalizedError, Equatable {
                              es: "El servidor propuso parámetros SRP desconocidos.")
         case .wrongCredentials:
             return localized("Wrong user name or password.", es: "Usuario o contraseña incorrectos.")
+        case .unknownUser(let name):
+            return localized("The Time Capsule has no user named \"\(name)\". If it is protected with a disk or device password, use the user name \"mac\".",
+                             es: "El Time Capsule no tiene un usuario llamado \"\(name)\". Si está protegido con una contraseña de disco o de dispositivo, usa el usuario \"mac\".")
         case .serverNotAuthenticated:
             return localized("The server could not prove it knows the password. Connection canceled.",
                              es: "El servidor no pudo demostrar que conoce la contraseña. Conexión cancelada.")

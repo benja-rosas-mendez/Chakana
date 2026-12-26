@@ -29,6 +29,7 @@ struct ContentView: View {
         .sheet(isPresented: $model.showConnect) { ConnectView() }
         .sheet(item: $model.pendingCopy) { CopyConfirmView(pending: $0) }
         .sheet(item: $model.newFolderSide) { NewFolderView(side: $0) }
+        .sheet(item: $model.pendingRename) { RenameView(pending: $0) }
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("OK") { model.notice = nil }
         }
@@ -173,6 +174,7 @@ struct FunctionKeyBar: View {
     var body: some View {
         HStack(spacing: 1) {
             key("F5", localized("Copy", es: "Copiar")) { model.prepareCopy() }
+            key("⇧F6", localized("Rename", es: "Renombrar")) { model.prepareRename() }
             key("F7", localized("New Folder", es: "Nueva carpeta")) { model.prepareNewFolder() }
             key("⌘R", localized("Refresh", es: "Actualizar")) { model.refreshBoth() }
             key("⌘K", localized("Connect", es: "Conectar")) { model.showConnect = true }
