@@ -42,6 +42,11 @@ and through a proxy that answers reads in 256 KB pieces, as a real Time Capsule 
 American English by default, and Spanish when it is your preferred language
 (or with `CHAKANA_LANG=es`).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), including the privacy rules: never publish
+real addresses, device names or other personal details.
+
 ## License
 
 Chakana is free software under the [Apache License 2.0](LICENSE).

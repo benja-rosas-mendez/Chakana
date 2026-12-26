@@ -40,6 +40,11 @@ y a través de un proxy que entrega las lecturas en trozos de 256 KB, como un Ti
 Inglés estadounidense por defecto, y español cuando es tu idioma preferido
 (o con `CHAKANA_LANG=es`).
 
+## Contribuir
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md), incluidas las reglas de privacidad: nunca publiques
+direcciones reales, nombres de dispositivos ni otros datos personales.
+
 ## Licencia
 
 Chakana es software libre bajo la [Licencia Apache 2.0](LICENSE).
