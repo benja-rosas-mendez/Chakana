@@ -24,13 +24,17 @@ Step 1 of the plan: a command-line tool to test the connection.
 
 ```
 swift build -c release
-.build/release/chakana info 192.168.1.10
-.build/release/chakana volumes 192.168.1.10
-.build/release/chakana ls 192.168.1.10 Data
-.build/release/chakana test 192.168.1.10 Data
+.build/release/chakana info 192.0.2.10
+.build/release/chakana volumes 192.0.2.10
+.build/release/chakana ls 192.0.2.10 Data
+.build/release/chakana test 192.0.2.10 Data
+.build/release/chakana cleanup 192.0.2.10 Data   # removes files left by an interrupted copy or test
 ```
 
 Requires the Xcode Command Line Tools (`xcode-select --install`).
+
+`scripts/integration-test.sh` runs Chakana against a local Netatalk server in Docker, both directly
+and through a proxy that answers reads in 256 KB pieces, as a real Time Capsule does.
 
 ## Languages
 
