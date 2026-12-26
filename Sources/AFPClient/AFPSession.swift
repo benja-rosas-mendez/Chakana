@@ -15,12 +15,20 @@ public struct Volume: Sendable {
     public let bytesTotal: UInt64
 }
 
-public struct Entry: Sendable {
+public struct Entry: Sendable, Hashable {
     public let name: String
     public let isDirectory: Bool
     public let id: UInt32
     public let size: UInt64
     public let modified: Date
+
+    public init(name: String, isDirectory: Bool, id: UInt32, size: UInt64, modified: Date) {
+        self.name = name
+        self.isDirectory = isDirectory
+        self.id = id
+        self.size = size
+        self.modified = modified
+    }
 }
 
 /// One logged-in AFP connection. Not thread-safe: use one per thread.
@@ -222,7 +230,8 @@ public final class AFPSession {
         let nameOffset = Int(try r.integer(UInt16.self))
         var n = ByteReader(r.data, at: start + nameOffset)
         _ = try n.bytes(4) // text encoding hint
-        let wire = String(decoding: try n.lengthPrefixed(), as: UTF8.self)
+        // The server sends decomposed UTF-8; precomposed is what the rest of the Mac expects.
+        let wire = String(decoding: try n.lengthPrefixed(), as: UTF8.self).precomposedStringWithCanonicalMapping
         return Entry(name: wire.replacingOccurrences(of: "/", with: ":"), isDirectory: isDirectory, id: id,
                      size: size, modified: epoch.addingTimeInterval(TimeInterval(seconds)))
     }
@@ -238,6 +247,16 @@ public final class AFPSession {
     }
 
     // MARK: Files
+
+    /// Creates a folder and returns its ID. Fails with `.alreadyExists` if the name is taken.
+    public func createDirectory(_ volume: Volume, directory: UInt32, name: String) throws -> UInt32 {
+        var message: [UInt8] = [0x06, 0]
+        message.appendBE(volume.id)
+        message.appendBE(directory)
+        try Self.appendName(name, to: &message)
+        var r = ByteReader(try call(message, name))
+        return try r.integer()
+    }
 
     /// Fails with `.alreadyExists` rather than replacing anything.
     func createFile(_ volume: Volume, directory: UInt32, name: String) throws {

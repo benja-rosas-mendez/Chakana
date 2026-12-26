@@ -6,6 +6,8 @@ public struct TransferOptions: Sendable {
     public var blockSize = 1 << 20
     /// Reads the uploaded file back and compares it before giving it its final name.
     public var verify = true
+    /// Checked between blocks: returning true stops the copy and removes its temporary file.
+    public var isCancelled: @Sendable () -> Bool = { false }
     public init() {}
 }
 
@@ -29,6 +31,7 @@ extension AFPSession {
         var done: UInt64 = 0
         try withFork(volume, directory, file.name, writing: false) { fork in
             try read(fork: fork, size: file.size, window: options.window, blockSize: options.blockSize) {
+                if options.isCancelled() { throw AFPError.cancelled }
                 try output.write(contentsOf: Data($0))
                 done += UInt64($0.count)
                 progress(done)
@@ -60,6 +63,7 @@ extension AFPSession {
         var done: UInt64 = 0
         let size = try withFork(volume, directory, temporary, writing: true) { fork in
             let written = try write(fork: fork, window: options.window, blockSize: options.blockSize) { count in
+                if options.isCancelled() { throw AFPError.cancelled }
                 let data = [UInt8](try input.read(upToCount: count) ?? Data())
                 done += UInt64(data.count)
                 progress(done)

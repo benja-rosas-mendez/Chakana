@@ -15,6 +15,7 @@ public enum AFPError: Error, LocalizedError, Equatable {
     case nameTooLong(String)
     case shortTransfer(expected: UInt64, actual: UInt64)
     case verificationFailed
+    case cancelled
     case server(code: Int32)
 
     static let objectExists: Int32 = -5017
@@ -60,6 +61,8 @@ public enum AFPError: Error, LocalizedError, Equatable {
         case .verificationFailed:
             return localized("Verification failed: the data read back does not match.",
                              es: "La verificación falló: los datos leídos no coinciden.")
+        case .cancelled:
+            return localized("Canceled.", es: "Cancelado.")
         case .server(let code):
             guard let name = Self.names[code] else { return "AFP error \(code)" }
             return localized("AFP error \(code): \(name.en)", es: "Error AFP \(code): \(name.es)")

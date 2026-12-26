@@ -26,7 +26,20 @@ docker run --rm --network chakana-net -v "$PWD:/w" -w /w -e CHAKANA_PASSWORD="$P
         $C get $host Data sample-$host.bin /tmp/back.bin --user tester
         cmp /tmp/sample-$host.bin /tmp/back.bin && echo "identical"
         rm /tmp/back.bin
-        if $C put $host Data /tmp/sample-$host.bin "" --user tester; then echo "overwrote!"; exit 1; fi
+        set +e; $C put $host Data /tmp/sample-$host.bin "" --user tester; status=$?; set -e
+        [ $status -eq 2 ] || { echo "expected the existing file to be skipped"; exit 1; }
+        # Whole folders, with nested folders, accented names and an empty file.
+        rm -rf /tmp/tree /tmp/back && mkdir -p "/tmp/tree/Fotos $host/Año 2026/vacía" /tmp/back
+        head -c 600000 /dev/urandom > "/tmp/tree/Fotos $host/uno.jpg"
+        head -c 1300000 /dev/urandom > "/tmp/tree/Fotos $host/Año 2026/dos ñandú.mov"
+        : > "/tmp/tree/Fotos $host/Año 2026/vacío.txt"
+        $C put $host Data "/tmp/tree/Fotos $host" "" --user tester
+        set +e; $C put $host Data "/tmp/tree/Fotos $host" "" --user tester; status=$?; set -e
+        [ $status -eq 2 ] || { echo "expected the second folder copy to skip everything"; exit 1; }
+        $C get $host Data "Fotos $host" /tmp/back --user tester
+        diff -r "/tmp/tree/Fotos $host" "/tmp/back/Fotos $host"
+        test -d "/tmp/back/Fotos $host/Año 2026/vacía"
+        echo "folder identical"
         $C cleanup $host Data --user tester
         CHAKANA_PASSWORD=wrong $C volumes $host --user tester && exit 1 || echo "wrong password refused"
     done
